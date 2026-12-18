@@ -1,0 +1,4 @@
+rootProject.name = 'listing-service'
+
+includeBuild('../../libs/common-events')
+includeBuild('../../libs/common-security')

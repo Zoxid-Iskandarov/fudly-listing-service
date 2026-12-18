@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: listing-service
+  profiles:
+    default: dev
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  kafka:
+    consumer:
+      group-id: listing-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+        spring.json.value.default.type: com.fudly.common.EventEnvelope
+        spring.json.use.type.headers: false
+        spring.json.trusted.packages: com.fudly.common
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+
+app:
+  kafka:
+    merchant-events-topic: outbox.event.merchant
+    retry:
+      interval: 1s
+      max-retries: 3
