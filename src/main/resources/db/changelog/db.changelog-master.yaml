@@ -1,0 +1,7 @@
+databaseChangeLog:
+  - include:
+      file: db/changelog/changeset/V1_0_1__enable_postgis.sql
+  - include:
+      file: db/changelog/changeset/V1_0_2__create_merchant.sql
+  - include:
+      file: db/changelog/changeset/V1_0_3__create_branch.sql
