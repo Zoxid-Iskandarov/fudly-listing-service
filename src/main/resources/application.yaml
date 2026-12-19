@@ -1,3 +1,5 @@
+server:
+  port: 0
 spring:
   application:
     name: listing-service
@@ -21,6 +23,13 @@ spring:
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+  cloud:
+    openfeign:
+      client:
+        config:
+          merchant-service:
+            connect-timeout: 1000
+            read-timeout: 3000
 
 app:
   kafka:
@@ -28,3 +37,6 @@ app:
     retry:
       interval: 1s
       max-retries: 3
+  listing:
+    expiration:
+      scan-interval: 1m

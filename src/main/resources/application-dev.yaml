@@ -6,6 +6,22 @@ spring:
       resourceserver:
         jwt:
           issuer-uri: http://localhost:9090/realms/fudly
+      client:
+        registration:
+          internal-service:
+            provider: keycloak
+            client-id: listing-service
+            client-secret: ${KEYCLOAK_LISTING_CLIENT_SECRET}
+            authorization-grant-type: client_credentials
+        provider:
+          keycloak:
+            token-uri: http://localhost:9090/realms/fudly/protocol/openid-connect/token
+  cloud:
+    openfeign:
+      oauth2:
+        enabled: true
+        client-registration-ids:
+          merchant-service: internal-service
   datasource:
     url: jdbc:postgresql://localhost:5432/listing_db
     username: postgres
@@ -14,3 +30,7 @@ spring:
     show-sql: true
   kafka:
     bootstrap-servers: localhost:9092
+
+app:
+  merchant-service:
+    base-url: http://localhost:7000
