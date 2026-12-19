@@ -1,0 +1,148 @@
+package com.fudly.listing.listing.application;
+
+import com.fudly.listing.branch.domain.exception.BranchClosedException;
+import com.fudly.listing.branch.domain.exception.BranchNotFoundException;
+import com.fudly.listing.branch.domain.model.Branch;
+import com.fudly.listing.branch.domain.repository.BranchRepository;
+import com.fudly.listing.listing.api.dto.CreateListingRequest;
+import com.fudly.listing.listing.api.dto.ListingFilter;
+import com.fudly.listing.listing.api.dto.ListingResponse;
+import com.fudly.listing.listing.api.dto.UpdateListingRequest;
+import com.fudly.listing.listing.api.mapper.ListingMapper;
+import com.fudly.listing.listing.domain.exception.InvalidListingStatusTransitionException;
+import com.fudly.listing.listing.domain.exception.ListingNotEditableException;
+import com.fudly.listing.listing.domain.exception.ListingNotFoundException;
+import com.fudly.listing.listing.domain.model.Listing;
+import com.fudly.listing.listing.domain.model.ListingStatus;
+import com.fudly.listing.listing.domain.repository.ListingRepository;
+import com.fudly.listing.listing.domain.repository.specification.ListingSpecifications;
+import com.fudly.listing.merchant.domain.exception.MerchantNotActiveException;
+import com.fudly.listing.merchant.domain.model.Merchant;
+import com.fudly.listing.shared.api.PageResponse;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class ListingService {
+    private final ListingRepository listingRepository;
+    private final BranchRepository branchRepository;
+    private final ListingAccessService listingAccessService;
+    private final ListingMapper listingMapper;
+    private final Clock clock;
+
+    public ListingResponse getListingById(UUID listingId) {
+        return listingMapper.toResponse(getListingOrThrow(listingId));
+    }
+
+    public List<ListingResponse> getActiveListingsByBranch(UUID branchId) {
+        assertBranchExists(branchId);
+
+        return listingRepository.findAllByBranchIdAndStatusOrderByCreatedAtDescIdAsc(branchId, ListingStatus.ACTIVE)
+                .stream()
+                .map(listingMapper::toResponse)
+                .toList();
+    }
+
+    public PageResponse<ListingResponse> getListingsByBranchForManagement(
+            UUID branchId, ListingFilter filter, Pageable pageable, UUID userId) {
+        listingAccessService.assertCanManageBranch(branchId, userId);
+        assertBranchExists(branchId);
+
+        Specification<Listing> specification = ListingSpecifications.belongsToBranch(branchId)
+                .and(ListingSpecifications.hasStatus(filter.getStatus()));
+
+        Page<Listing> listings = listingRepository.findAll(specification, pageable);
+
+        return PageResponse.from(listings.map(listingMapper::toResponse));
+    }
+
+    @Transactional
+    public ListingResponse createListing(UUID branchId, CreateListingRequest request, UUID userId) {
+        listingAccessService.assertCanManageBranch(branchId, userId);
+        Branch branch = getBranchWithMerchantOrThrow(branchId);
+        assertBranchAcceptsListings(branch);
+
+        Listing listing = listingMapper.toEntity(request);
+        listing.setBranchId(branchId);
+        listing.setStatus(ListingStatus.ACTIVE);
+        listing.setAvailableQuantity(request.initialQuantity());
+
+        return listingMapper.toResponse(listingRepository.save(listing));
+    }
+
+    @Transactional
+    public ListingResponse updateListing(UUID listingId, UpdateListingRequest request, UUID userId) {
+        Listing listing = getListingOrThrow(listingId);
+        listingAccessService.assertCanManageBranch(listing.getBranchId(), userId);
+        assertEditable(listing);
+
+        listingMapper.updateEntity(request, listing);
+
+        return listingMapper.toResponse(listing);
+    }
+
+    @Transactional
+    public ListingResponse cancelListing(UUID listingId, UUID userId) {
+        Listing listing = getListingOrThrow(listingId);
+        listingAccessService.assertCanManageBranch(listing.getBranchId(), userId);
+        assertTransitionAllowed(listing, ListingStatus.CANCELLED);
+
+        listing.setStatus(ListingStatus.CANCELLED);
+
+        return listingMapper.toResponse(listing);
+    }
+
+    @Transactional
+    public int expireOutdatedListings() {
+        return listingRepository.expireOutdated(clock.instant());
+    }
+
+    private void assertBranchAcceptsListings(Branch branch) {
+        if (!branch.getStatus().canAcceptListings()) {
+            throw new BranchClosedException(branch.getId());
+        }
+
+        Merchant merchant = branch.getMerchant();
+        if (!merchant.getStatus().isActive()) {
+            throw new MerchantNotActiveException(merchant.getId(), merchant.getStatus());
+        }
+    }
+
+    private void assertEditable(Listing listing) {
+        if (!listing.getStatus().isEditable()) {
+            throw new ListingNotEditableException(listing.getId(), listing.getStatus());
+        }
+    }
+
+    private void assertTransitionAllowed(Listing listing, ListingStatus target) {
+        if (!listing.getStatus().canTransitionTo(target)) {
+            throw new InvalidListingStatusTransitionException(listing.getId(), listing.getStatus(), target);
+        }
+    }
+
+    private Listing getListingOrThrow(UUID listingId) {
+        return listingRepository.findById(listingId)
+                .orElseThrow(() -> new ListingNotFoundException(listingId));
+    }
+
+    private Branch getBranchWithMerchantOrThrow(UUID branchId) {
+        return branchRepository.findWithMerchantById(branchId)
+                .orElseThrow(() -> new BranchNotFoundException(branchId));
+    }
+
+    private void assertBranchExists(UUID branchId) {
+        if (!branchRepository.existsById(branchId)) {
+            throw new BranchNotFoundException(branchId);
+        }
+    }
+}
