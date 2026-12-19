@@ -11,6 +11,7 @@ import org.mapstruct.MappingTarget;
 public interface BranchEventMapper {
 
     @Mapping(target = "id", source = "branchId")
+    @Mapping(target = "merchant", ignore = true)
     @Mapping(target = "location", source = ".")
     @Mapping(target = "openingHours", defaultExpression = "java(java.util.List.of())")
     @Mapping(target = "createdAt", ignore = true)

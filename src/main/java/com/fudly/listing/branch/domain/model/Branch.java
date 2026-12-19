@@ -1,5 +1,6 @@
 package com.fudly.listing.branch.domain.model;
 
+import com.fudly.listing.merchant.domain.model.Merchant;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -25,9 +26,6 @@ public class Branch {
     @Column(nullable = false, updatable = false)
     private UUID id;
 
-    @Column(name = "merchant_id", nullable = false)
-    private UUID merchantId;
-
     @Column(nullable = false)
     private String address;
 
@@ -48,6 +46,10 @@ public class Branch {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 50)
     private BranchStatus status;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "merchant_id", nullable = false)
+    private Merchant merchant;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
