@@ -25,17 +25,11 @@ public class MerchantEventConsumer {
 
     @KafkaListener(topics = "${app.kafka.merchant-events-topic}")
     public void consume(EventEnvelope envelope) {
-        process(envelope);
-    }
-
-    private void process(EventEnvelope envelope) {
         MerchantEventType eventType = resolveEventType(envelope.type());
 
         switch (eventType) {
-            case MERCHANT_UPSERTED -> merchantService.upsert(
-                    readPayload(envelope, MerchantUpsertedEvent.class));
-            case BRANCH_UPSERTED -> branchService.upsert(
-                    readPayload(envelope, BranchUpsertedEvent.class));
+            case MERCHANT_UPSERTED -> merchantService.upsert(readPayload(envelope, MerchantUpsertedEvent.class));
+            case BRANCH_UPSERTED -> branchService.upsert(readPayload(envelope, BranchUpsertedEvent.class));
         }
     }
 
