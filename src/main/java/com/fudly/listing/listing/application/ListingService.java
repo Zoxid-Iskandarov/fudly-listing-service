@@ -46,7 +46,9 @@ public class ListingService {
 
     public List<ListingResponse> getActiveListingsByBranch(UUID branchId) {
         Branch branch = getBranchWithMerchantOrThrow(branchId);
-        if (!canAcceptListings(branch)) return List.of();
+        if (!canAcceptListings(branch)) {
+            return List.of();
+        }
 
         return listingRepository.findAllByBranchIdAndStatusAndExpiresAtAfterOrderByCreatedAtDescIdAsc(
                         branchId, ListingStatus.ACTIVE, clock.instant())
