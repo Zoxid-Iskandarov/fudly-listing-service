@@ -1,13 +1,23 @@
 package com.fudly.listing.branch.application;
 
 import com.fudly.common.merchant.BranchUpsertedEvent;
+import com.fudly.listing.branch.api.dto.NearbyBranchResponse;
+import com.fudly.listing.branch.api.dto.NearbyBranchesQuery;
+import com.fudly.listing.branch.api.mapper.BranchMapper;
 import com.fudly.listing.branch.application.mapper.BranchEventMapper;
 import com.fudly.listing.branch.domain.model.Branch;
 import com.fudly.listing.branch.domain.repository.BranchRepository;
+import com.fudly.listing.branch.domain.repository.projection.NearbyBranchProjection;
+import com.fudly.listing.config.AppProperties;
 import com.fudly.listing.merchant.domain.repository.MerchantRepository;
+import com.fudly.listing.shared.api.PageResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
 
 @Service
 @RequiredArgsConstructor
@@ -16,6 +26,9 @@ public class BranchService {
     private final BranchRepository branchRepository;
     private final MerchantRepository merchantRepository;
     private final BranchEventMapper branchEventMapper;
+    private final BranchMapper branchMapper;
+    private final Clock clock;
+    private final AppProperties appProperties;
 
     @Transactional
     public void upsert(BranchUpsertedEvent event) {
@@ -25,5 +38,15 @@ public class BranchService {
         branch.setMerchant(merchantRepository.getReferenceById(event.merchantId()));
 
         branchRepository.save(branch);
+    }
+
+    public PageResponse<NearbyBranchResponse> getNearbyBranches(NearbyBranchesQuery query, Pageable pageable) {
+        int radius = query.getRadiusMeters() != null
+                ? query.getRadiusMeters() : appProperties.branch().nearby().defaultRadiusMeters();
+
+        Page<NearbyBranchProjection> branches = branchRepository.findNearby(
+                query.getLat(), query.getLng(), radius, clock.instant(), pageable);
+
+        return PageResponse.from(branches.map(branchMapper::toNearbyResponse));
     }
 }

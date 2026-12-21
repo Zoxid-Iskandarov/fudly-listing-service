@@ -40,3 +40,6 @@ app:
   listing:
     expiration:
       scan-interval: 1m
+  branch:
+    nearby:
+      default-radius-meters: 5000
