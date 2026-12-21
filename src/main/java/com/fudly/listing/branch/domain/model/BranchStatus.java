@@ -7,8 +7,8 @@ public enum BranchStatus {
 
     public boolean canAcceptListings() {
         return switch (this) {
-            case OPEN, TEMPORARILY_CLOSED -> true;
-            case CLOSED -> false;
+            case OPEN -> true;
+            case TEMPORARILY_CLOSED, CLOSED -> false;
         };
     }
 }

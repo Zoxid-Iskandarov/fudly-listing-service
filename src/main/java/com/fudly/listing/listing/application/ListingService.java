@@ -1,6 +1,6 @@
 package com.fudly.listing.listing.application;
 
-import com.fudly.listing.branch.domain.exception.BranchClosedException;
+import com.fudly.listing.branch.domain.exception.BranchNotAcceptingListingsException;
 import com.fudly.listing.branch.domain.exception.BranchNotFoundException;
 import com.fudly.listing.branch.domain.model.Branch;
 import com.fudly.listing.branch.domain.repository.BranchRepository;
@@ -45,9 +45,11 @@ public class ListingService {
     }
 
     public List<ListingResponse> getActiveListingsByBranch(UUID branchId) {
-        assertBranchExists(branchId);
+        Branch branch = getBranchWithMerchantOrThrow(branchId);
+        if (!canAcceptListings(branch)) return List.of();
 
-        return listingRepository.findAllByBranchIdAndStatusOrderByCreatedAtDescIdAsc(branchId, ListingStatus.ACTIVE)
+        return listingRepository.findAllByBranchIdAndStatusAndExpiresAtAfterOrderByCreatedAtDescIdAsc(
+                        branchId, ListingStatus.ACTIVE, clock.instant())
                 .stream()
                 .map(listingMapper::toResponse)
                 .toList();
@@ -85,6 +87,8 @@ public class ListingService {
         Listing listing = getListingOrThrow(listingId);
         listingAccessService.assertCanManageBranch(listing.getBranchId(), userId);
         assertEditable(listing);
+        Branch branch = getBranchWithMerchantOrThrow(listing.getBranchId());
+        assertBranchAcceptsListings(branch);
 
         listingMapper.updateEntity(request, listing);
 
@@ -109,13 +113,17 @@ public class ListingService {
 
     private void assertBranchAcceptsListings(Branch branch) {
         if (!branch.getStatus().canAcceptListings()) {
-            throw new BranchClosedException(branch.getId());
+            throw new BranchNotAcceptingListingsException(branch.getId(), branch.getStatus());
         }
 
         Merchant merchant = branch.getMerchant();
         if (!merchant.getStatus().isActive()) {
             throw new MerchantNotActiveException(merchant.getId(), merchant.getStatus());
         }
+    }
+
+    private boolean canAcceptListings(Branch branch) {
+        return branch.getStatus().canAcceptListings() && branch.getMerchant().getStatus().isActive();
     }
 
     private void assertEditable(Listing listing) {

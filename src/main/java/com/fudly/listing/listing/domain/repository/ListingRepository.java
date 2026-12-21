@@ -16,7 +16,8 @@ import java.util.UUID;
 @Repository
 public interface ListingRepository extends JpaRepository<Listing, UUID>, JpaSpecificationExecutor<Listing> {
 
-    List<Listing> findAllByBranchIdAndStatusOrderByCreatedAtDescIdAsc(UUID branchId, ListingStatus status);
+    List<Listing> findAllByBranchIdAndStatusAndExpiresAtAfterOrderByCreatedAtDescIdAsc(
+            UUID branchId, ListingStatus status, Instant expiresAt);
 
     @Modifying
     @Query("""
