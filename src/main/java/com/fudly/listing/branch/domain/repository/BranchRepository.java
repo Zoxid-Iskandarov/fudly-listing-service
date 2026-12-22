@@ -29,11 +29,17 @@ public interface BranchRepository extends JpaRepository<Branch, UUID> {
                    ST_X(b.location::geometry) AS "longitude",
                    CAST(ROUND(ST_Distance(b.location, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography)) AS BIGINT)
                                    AS "distanceMeters",
-                   lc.cnt AS "activeListingsCount"
+                   lc.cnt AS "activeListingsCount",
+                   lc.max_discount_percent AS "maxDiscountPercent",
+                   b.open24x7 AS "open24x7",
+                   b.timezone AS "timezone",
+                   CAST(b.opening_hours AS text) AS "openingHoursJson"
             FROM branch b
             JOIN merchant m ON m.id = b.merchant_id
             JOIN LATERAL (
-                SELECT count(*) AS cnt
+                SELECT count(*) AS cnt,
+                       CAST(FLOOR(MAX((l.original_price - l.discounted_price) * 100.0 / l.original_price)) AS INTEGER)
+                                AS max_discount_percent
                 FROM listing l
                 WHERE l.branch_id = b.id
                 AND l.status = 'ACTIVE'

@@ -1,5 +1,6 @@
 package com.fudly.listing.branch.application.dto;
 
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public record NearbyBranchResponse(
@@ -9,5 +10,9 @@ public record NearbyBranchResponse(
         Double latitude,
         Double longitude,
         Long distanceMeters,
-        Long activeListingsCount) {
+        Long activeListingsCount,
+        Integer maxDiscountPercent,
+        boolean open24x7,
+        Boolean openNow,
+        OffsetDateTime closesAt) {
 }

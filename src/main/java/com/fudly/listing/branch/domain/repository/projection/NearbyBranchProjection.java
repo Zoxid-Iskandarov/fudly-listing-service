@@ -9,5 +9,9 @@ public record NearbyBranchProjection(
         Double latitude,
         Double longitude,
         Long distanceMeters,
-        Long activeListingsCount) {
+        Long activeListingsCount,
+        Integer maxDiscountPercent,
+        boolean open24x7,
+        String timezone,
+        String openingHoursJson) {
 }
