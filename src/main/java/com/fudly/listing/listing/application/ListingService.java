@@ -154,6 +154,9 @@ public class ListingService {
         if (!listing.getStatus().isEditable()) {
             throw new ListingNotEditableException(listing.getId(), listing.getStatus());
         }
+        if (listing.isExpiredAt(clock.instant())) {
+            throw new ListingNotEditableException(listing.getId(), listing.getExpiresAt());
+        }
     }
 
     private void assertTransitionAllowed(Listing listing, ListingStatus target) {
