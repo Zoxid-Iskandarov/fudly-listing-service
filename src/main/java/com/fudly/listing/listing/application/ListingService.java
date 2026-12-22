@@ -28,6 +28,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.util.List;
@@ -35,18 +36,20 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 public class ListingService {
     private final ListingRepository listingRepository;
     private final BranchRepository branchRepository;
     private final ListingAccessService listingAccessService;
     private final ListingMapper listingMapper;
     private final Clock clock;
+    private final TransactionTemplate transactionTemplate;
 
+    @Transactional(readOnly = true)
     public ListingResponse getListingById(UUID listingId) {
         return listingMapper.toResponse(getListingOrThrow(listingId));
     }
 
+    @Transactional(readOnly = true)
     public List<ListingResponse> getActiveListingsByBranch(UUID branchId) {
         Branch branch = getBranchWithMerchantOrThrow(branchId);
         if (!canAcceptListings(branch)) {
@@ -73,42 +76,50 @@ public class ListingService {
         return PageResponse.from(listings.map(listingMapper::toResponse));
     }
 
-    @Transactional
     public ListingResponse createListing(UUID branchId, CreateListingRequest request, UUID userId) {
         listingAccessService.assertCanManageBranch(branchId, userId);
-        Branch branch = getBranchWithMerchantOrThrow(branchId);
-        assertBranchAcceptsListings(branch);
 
-        Listing listing = listingMapper.toEntity(request);
-        listing.setBranchId(branchId);
-        listing.setStatus(ListingStatus.ACTIVE);
-        listing.setAvailableQuantity(request.initialQuantity());
+        return transactionTemplate.execute(status -> {
+            Branch branch = getBranchWithMerchantOrThrow(branchId);
+            assertBranchAcceptsListings(branch);
 
-        return listingMapper.toResponse(listingRepository.save(listing));
+            Listing listing = listingMapper.toEntity(request);
+            listing.setBranchId(branchId);
+            listing.setStatus(ListingStatus.ACTIVE);
+            listing.setAvailableQuantity(request.initialQuantity());
+
+            return listingMapper.toResponse(listingRepository.save(listing));
+        });
     }
 
-    @Transactional
     public ListingResponse updateListing(UUID listingId, UpdateListingRequest request, UUID userId) {
-        Listing listing = getListingOrThrow(listingId);
-        listingAccessService.assertCanManageBranch(listing.getBranchId(), userId);
-        assertEditable(listing);
-        Branch branch = getBranchWithMerchantOrThrow(listing.getBranchId());
-        assertBranchAcceptsListings(branch);
+        UUID branchId = getBranchIdByListingIdOrThrow(listingId);
+        listingAccessService.assertCanManageBranch(branchId, userId);
 
-        listingMapper.updateEntity(request, listing);
+        return transactionTemplate.execute(status -> {
+            Listing listing = getListingOrThrow(listingId);
+            assertEditable(listing);
+            Branch branch = getBranchWithMerchantOrThrow(branchId);
+            assertBranchAcceptsListings(branch);
 
-        return listingMapper.toResponse(listing);
+            listingMapper.updateEntity(request, listing);
+
+            return listingMapper.toResponse(listing);
+        });
     }
 
-    @Transactional
     public ListingResponse cancelListing(UUID listingId, UUID userId) {
-        Listing listing = getListingOrThrow(listingId);
-        listingAccessService.assertCanManageBranch(listing.getBranchId(), userId);
-        assertTransitionAllowed(listing, ListingStatus.CANCELLED);
+        UUID branchId = getBranchIdByListingIdOrThrow(listingId);
+        listingAccessService.assertCanManageBranch(branchId, userId);
 
-        listing.setStatus(ListingStatus.CANCELLED);
+        return transactionTemplate.execute(status -> {
+            Listing listing = getListingOrThrow(listingId);
+            assertTransitionAllowed(listing, ListingStatus.CANCELLED);
 
-        return listingMapper.toResponse(listing);
+            listing.setStatus(ListingStatus.CANCELLED);
+
+            return listingMapper.toResponse(listing);
+        });
     }
 
     @Transactional
@@ -153,6 +164,11 @@ public class ListingService {
 
     private Listing getListingOrThrow(UUID listingId) {
         return listingRepository.findById(listingId)
+                .orElseThrow(() -> new ListingNotFoundException(listingId));
+    }
+
+    private UUID getBranchIdByListingIdOrThrow(UUID listingId) {
+        return listingRepository.findBranchIdById(listingId)
                 .orElseThrow(() -> new ListingNotFoundException(listingId));
     }
 

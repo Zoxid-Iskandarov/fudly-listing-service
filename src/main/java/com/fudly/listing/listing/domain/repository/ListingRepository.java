@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -18,6 +19,9 @@ public interface ListingRepository extends JpaRepository<Listing, UUID>, JpaSpec
 
     List<Listing> findAllByBranchIdAndStatusAndExpiresAtAfterOrderByCreatedAtDescIdAsc(
             UUID branchId, ListingStatus status, Instant expiresAt);
+
+    @Query("select l.branchId from Listing l where l.id = :listingId")
+    Optional<UUID> findBranchIdById(@Param("listingId") UUID listingId);
 
     @Modifying
     @Query("""
