@@ -1,7 +1,7 @@
 package com.fudly.listing.shared.api;
 
-import com.fudly.listing.listing.domain.exception.MerchantServiceBadResponseException;
-import com.fudly.listing.listing.domain.exception.MerchantServiceUnavailableException;
+import com.fudly.listing.merchant.domain.exception.MerchantServiceBadResponseException;
+import com.fudly.listing.merchant.domain.exception.MerchantServiceUnavailableException;
 import com.fudly.listing.shared.exception.BadRequestException;
 import com.fudly.listing.shared.exception.ConflictException;
 import com.fudly.listing.shared.exception.ForbiddenException;

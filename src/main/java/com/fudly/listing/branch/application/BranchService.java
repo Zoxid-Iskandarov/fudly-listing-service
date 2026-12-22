@@ -1,16 +1,16 @@
 package com.fudly.listing.branch.application;
 
 import com.fudly.common.merchant.BranchUpsertedEvent;
-import com.fudly.listing.branch.api.dto.NearbyBranchResponse;
-import com.fudly.listing.branch.api.dto.NearbyBranchesQuery;
-import com.fudly.listing.branch.api.mapper.BranchMapper;
-import com.fudly.listing.branch.application.mapper.BranchEventMapper;
+import com.fudly.listing.branch.application.dto.NearbyBranchResponse;
+import com.fudly.listing.branch.application.dto.NearbyBranchesQuery;
+import com.fudly.listing.branch.application.mapper.BranchMapper;
+import com.fudly.listing.branch.infrastructure.kafka.mapper.BranchEventMapper;
 import com.fudly.listing.branch.domain.model.Branch;
 import com.fudly.listing.branch.domain.repository.BranchRepository;
 import com.fudly.listing.branch.domain.repository.projection.NearbyBranchProjection;
 import com.fudly.listing.config.AppProperties;
 import com.fudly.listing.merchant.domain.repository.MerchantRepository;
-import com.fudly.listing.shared.api.PageResponse;
+import com.fudly.listing.shared.dto.PageResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;

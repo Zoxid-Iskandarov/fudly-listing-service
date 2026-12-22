@@ -4,11 +4,11 @@ import com.fudly.listing.branch.domain.exception.BranchNotAcceptingListingsExcep
 import com.fudly.listing.branch.domain.exception.BranchNotFoundException;
 import com.fudly.listing.branch.domain.model.Branch;
 import com.fudly.listing.branch.domain.repository.BranchRepository;
-import com.fudly.listing.listing.api.dto.CreateListingRequest;
-import com.fudly.listing.listing.api.dto.ListingFilter;
-import com.fudly.listing.listing.api.dto.ListingResponse;
-import com.fudly.listing.listing.api.dto.UpdateListingRequest;
-import com.fudly.listing.listing.api.mapper.ListingMapper;
+import com.fudly.listing.listing.application.dto.CreateListingRequest;
+import com.fudly.listing.listing.application.dto.ListingFilter;
+import com.fudly.listing.listing.application.dto.ListingResponse;
+import com.fudly.listing.listing.application.dto.UpdateListingRequest;
+import com.fudly.listing.listing.application.mapper.ListingMapper;
 import com.fudly.listing.listing.domain.exception.InvalidListingStatusTransitionException;
 import com.fudly.listing.listing.domain.exception.ListingNotEditableException;
 import com.fudly.listing.listing.domain.exception.ListingNotFoundException;
@@ -17,9 +17,10 @@ import com.fudly.listing.listing.domain.model.ListingStatus;
 import com.fudly.listing.listing.domain.model.Listing_;
 import com.fudly.listing.listing.domain.repository.ListingRepository;
 import com.fudly.listing.listing.domain.repository.specification.ListingSpecifications;
+import com.fudly.listing.merchant.application.BranchAccessService;
 import com.fudly.listing.merchant.domain.exception.MerchantNotActiveException;
 import com.fudly.listing.merchant.domain.model.Merchant;
-import com.fudly.listing.shared.api.PageResponse;
+import com.fudly.listing.shared.dto.PageResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -39,7 +40,7 @@ import java.util.UUID;
 public class ListingService {
     private final ListingRepository listingRepository;
     private final BranchRepository branchRepository;
-    private final ListingAccessService listingAccessService;
+    private final BranchAccessService branchAccessService;
     private final ListingMapper listingMapper;
     private final Clock clock;
     private final TransactionTemplate transactionTemplate;
@@ -65,7 +66,7 @@ public class ListingService {
 
     public PageResponse<ListingResponse> getListingsByBranchForManagement(
             UUID branchId, ListingFilter filter, Pageable pageable, UUID userId) {
-        listingAccessService.assertCanManageBranch(branchId, userId);
+        branchAccessService.assertCanManageBranch(branchId, userId);
         assertBranchExists(branchId);
 
         Specification<Listing> specification = ListingSpecifications.belongsToBranch(branchId)
@@ -77,7 +78,7 @@ public class ListingService {
     }
 
     public ListingResponse createListing(UUID branchId, CreateListingRequest request, UUID userId) {
-        listingAccessService.assertCanManageBranch(branchId, userId);
+        branchAccessService.assertCanManageBranch(branchId, userId);
 
         return transactionTemplate.execute(status -> {
             Branch branch = getBranchWithMerchantOrThrow(branchId);
@@ -94,7 +95,7 @@ public class ListingService {
 
     public ListingResponse updateListing(UUID listingId, UpdateListingRequest request, UUID userId) {
         UUID branchId = getBranchIdByListingIdOrThrow(listingId);
-        listingAccessService.assertCanManageBranch(branchId, userId);
+        branchAccessService.assertCanManageBranch(branchId, userId);
 
         return transactionTemplate.execute(status -> {
             Listing listing = getListingOrThrow(listingId);
@@ -110,7 +111,7 @@ public class ListingService {
 
     public ListingResponse cancelListing(UUID listingId, UUID userId) {
         UUID branchId = getBranchIdByListingIdOrThrow(listingId);
-        listingAccessService.assertCanManageBranch(branchId, userId);
+        branchAccessService.assertCanManageBranch(branchId, userId);
 
         return transactionTemplate.execute(status -> {
             Listing listing = getListingOrThrow(listingId);

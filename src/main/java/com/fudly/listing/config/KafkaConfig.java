@@ -1,7 +1,7 @@
 package com.fudly.listing.config;
 
-import com.fudly.listing.shared.exception.InvalidMerchantEventPayloadException;
-import com.fudly.listing.shared.exception.UnsupportedMerchantEventTypeException;
+import com.fudly.listing.merchant.infrastructure.kafka.exception.InvalidMerchantEventPayloadException;
+import com.fudly.listing.merchant.infrastructure.kafka.exception.UnsupportedMerchantEventTypeException;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.core.KafkaTemplate;

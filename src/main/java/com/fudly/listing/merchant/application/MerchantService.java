@@ -1,7 +1,7 @@
 package com.fudly.listing.merchant.application;
 
 import com.fudly.common.merchant.MerchantUpsertedEvent;
-import com.fudly.listing.merchant.application.mapper.MerchantEventMapper;
+import com.fudly.listing.merchant.infrastructure.kafka.mapper.MerchantEventMapper;
 import com.fudly.listing.merchant.domain.model.Merchant;
 import com.fudly.listing.merchant.domain.repository.MerchantRepository;
 import lombok.RequiredArgsConstructor;

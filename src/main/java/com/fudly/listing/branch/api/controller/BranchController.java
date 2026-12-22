@@ -1,9 +1,9 @@
 package com.fudly.listing.branch.api.controller;
 
-import com.fudly.listing.branch.api.dto.NearbyBranchesQuery;
-import com.fudly.listing.branch.api.dto.NearbyBranchResponse;
+import com.fudly.listing.branch.application.dto.NearbyBranchesQuery;
+import com.fudly.listing.branch.application.dto.NearbyBranchResponse;
 import com.fudly.listing.branch.application.BranchService;
-import com.fudly.listing.shared.api.PageResponse;
+import com.fudly.listing.shared.dto.PageResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
