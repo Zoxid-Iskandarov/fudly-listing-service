@@ -26,8 +26,6 @@ public class BranchController {
     public PageResponse<NearbyBranchResponse> getNearbyBranches(
             @Valid @ModelAttribute NearbyBranchesQuery query,
             @PageableDefault(size = 20) Pageable pageable) {
-        Pageable unsorted = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
-
-        return branchService.getNearbyBranches(query, unsorted);
+        return branchService.getNearbyBranches(query, PageRequest.of(pageable.getPageNumber(), pageable.getPageSize()));
     }
 }

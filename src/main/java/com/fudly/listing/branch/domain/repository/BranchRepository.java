@@ -28,7 +28,7 @@ public interface BranchRepository extends JpaRepository<Branch, UUID> {
                    ST_Y(b.location::geometry) AS "latitude",
                    ST_X(b.location::geometry) AS "longitude",
                    CAST(ROUND(ST_Distance(b.location, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography)) AS BIGINT)
-                       AS "distanceMeters",
+                                   AS "distanceMeters",
                    lc.cnt AS "activeListingsCount"
             FROM branch b
             JOIN merchant m ON m.id = b.merchant_id
@@ -36,12 +36,11 @@ public interface BranchRepository extends JpaRepository<Branch, UUID> {
                 SELECT count(*) AS cnt
                 FROM listing l
                 WHERE l.branch_id = b.id
-                  AND l.status = 'ACTIVE'
-                  AND l.expires_at > :now
-            ) lc ON lc.cnt > 0
+                AND l.status = 'ACTIVE'
+                AND l.expires_at > :now) lc ON lc.cnt > 0
             WHERE b.status = 'OPEN'
-              AND m.status = 'ACTIVE'
-              AND ST_DWithin(b.location, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography, :radiusMeters)
+            AND m.status = 'ACTIVE'
+            AND ST_DWithin(b.location, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography, :radiusMeters)
             ORDER BY "distanceMeters", b.id
             """,
             countQuery = """
@@ -49,17 +48,15 @@ public interface BranchRepository extends JpaRepository<Branch, UUID> {
             FROM branch b
             JOIN merchant m ON m.id = b.merchant_id
             WHERE b.status = 'OPEN'
-              AND m.status = 'ACTIVE'
-              AND ST_DWithin(b.location, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography, :radiusMeters)
-              AND EXISTS (
-                  SELECT 1
-                  FROM listing l
-                  WHERE l.branch_id = b.id
+            AND m.status = 'ACTIVE'
+            AND ST_DWithin(b.location, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography, :radiusMeters)
+            AND EXISTS (
+                    SELECT 1
+                    FROM listing l
+                    WHERE l.branch_id = b.id
                     AND l.status = 'ACTIVE'
-                    AND l.expires_at > :now
-              )
-            """,
-            nativeQuery = true)
+                    AND l.expires_at > :now)
+            """, nativeQuery = true)
     Page<NearbyBranchProjection> findNearby(
             @Param("lat") double lat,
             @Param("lng") double lng,

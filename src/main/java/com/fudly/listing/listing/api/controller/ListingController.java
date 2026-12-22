@@ -5,6 +5,7 @@ import com.fudly.listing.listing.api.dto.CreateListingRequest;
 import com.fudly.listing.listing.api.dto.ListingFilter;
 import com.fudly.listing.listing.api.dto.ListingResponse;
 import com.fudly.listing.listing.api.dto.UpdateListingRequest;
+import com.fudly.listing.listing.domain.model.Listing_;
 import com.fudly.listing.listing.application.ListingService;
 import com.fudly.listing.shared.api.PageResponse;
 import jakarta.validation.Valid;
@@ -12,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.SortDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -53,7 +55,11 @@ public class ListingController {
     public PageResponse<ListingResponse> getListingsByBranchForManagement(
             @PathVariable("branchId") UUID branchId,
             @ModelAttribute ListingFilter filter,
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            @PageableDefault(size = 20)
+            @SortDefault.SortDefaults({
+                    @SortDefault(sort = Listing_.CREATED_AT, direction = Sort.Direction.DESC),
+                    @SortDefault(sort = Listing_.ID, direction = Sort.Direction.ASC)})
+            Pageable pageable,
             @AuthenticationPrincipal Jwt jwt) {
         return listingService.getListingsByBranchForManagement(
                 branchId, filter, pageable, CurrentUserProvider.getUserId(jwt));

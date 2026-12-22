@@ -14,6 +14,7 @@ import com.fudly.listing.listing.domain.exception.ListingNotEditableException;
 import com.fudly.listing.listing.domain.exception.ListingNotFoundException;
 import com.fudly.listing.listing.domain.model.Listing;
 import com.fudly.listing.listing.domain.model.ListingStatus;
+import com.fudly.listing.listing.domain.model.Listing_;
 import com.fudly.listing.listing.domain.repository.ListingRepository;
 import com.fudly.listing.listing.domain.repository.specification.ListingSpecifications;
 import com.fudly.listing.merchant.domain.exception.MerchantNotActiveException;
@@ -21,7 +22,9 @@ import com.fudly.listing.merchant.domain.model.Merchant;
 import com.fudly.listing.shared.api.PageResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -65,7 +68,7 @@ public class ListingService {
         Specification<Listing> specification = ListingSpecifications.belongsToBranch(branchId)
                 .and(ListingSpecifications.hasStatus(filter.getStatus()));
 
-        Page<Listing> listings = listingRepository.findAll(specification, pageable);
+        Page<Listing> listings = listingRepository.findAll(specification, withIdTieBreaker(pageable));
 
         return PageResponse.from(listings.map(listingMapper::toResponse));
     }
@@ -111,6 +114,14 @@ public class ListingService {
     @Transactional
     public int expireOutdatedListings() {
         return listingRepository.expireOutdated(clock.instant());
+    }
+
+    private Pageable withIdTieBreaker(Pageable pageable) {
+        if (pageable.isUnpaged() || pageable.getSort().getOrderFor(Listing_.ID) != null) {
+            return pageable;
+        }
+        Sort sort = pageable.getSort().and(Sort.by(Sort.Order.asc(Listing_.ID)));
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort);
     }
 
     private void assertBranchAcceptsListings(Branch branch) {
