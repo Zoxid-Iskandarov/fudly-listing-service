@@ -13,6 +13,7 @@ import org.hibernate.type.SqlTypes;
 import org.locationtech.jts.geom.Point;
 
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -58,4 +59,17 @@ public class Branch {
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    public Boolean openAt(Instant instant) {
+        return openingStateAt(instant).openNow();
+    }
+
+    public OffsetDateTime closesAt(Instant instant) {
+        return openingStateAt(instant).closesAt();
+    }
+
+    public WeeklyOpeningSchedule.OpeningState openingStateAt(Instant instant) {
+        if (status != BranchStatus.OPEN) return new WeeklyOpeningSchedule.OpeningState(false, null);
+        return new WeeklyOpeningSchedule(open24x7, timezone, openingHours).stateAt(instant);
+    }
 }
