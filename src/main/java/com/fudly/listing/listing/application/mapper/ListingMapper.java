@@ -12,6 +12,7 @@ import org.mapstruct.MappingTarget;
 @Mapper(componentModel = "spring")
 public interface ListingMapper {
 
+    @Mapping(target = "discountPercent", expression = "java(listing.discountPercent())")
     ListingResponse toResponse(Listing listing);
 
     @BeanMapping(ignoreByDefault = true)

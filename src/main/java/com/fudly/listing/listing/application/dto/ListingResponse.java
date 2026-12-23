@@ -13,6 +13,7 @@ public record ListingResponse(
         String description,
         BigDecimal originalPrice,
         BigDecimal discountedPrice,
+        Integer discountPercent,
         Integer initialQuantity,
         Integer availableQuantity,
         Instant expiresAt,

@@ -9,6 +9,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -64,5 +65,12 @@ public class Listing {
 
     public boolean isExpiredAt(Instant now) {
         return !expiresAt.isAfter(now);
+    }
+
+    public int discountPercent() {
+        return originalPrice.subtract(discountedPrice)
+                .multiply(BigDecimal.valueOf(100))
+                .divide(originalPrice, 0, RoundingMode.FLOOR)
+                .intValueExact();
     }
 }
