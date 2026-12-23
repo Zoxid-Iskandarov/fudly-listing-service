@@ -5,8 +5,10 @@ import com.fudly.listing.branch.domain.exception.BranchNotFoundException;
 import com.fudly.listing.branch.domain.model.Branch;
 import com.fudly.listing.branch.domain.repository.BranchRepository;
 import com.fudly.listing.listing.application.dto.CreateListingRequest;
+import com.fudly.listing.listing.application.dto.ListingDetailsResponse;
 import com.fudly.listing.listing.application.dto.ListingFilter;
 import com.fudly.listing.listing.application.dto.ListingResponse;
+import com.fudly.listing.listing.application.dto.ListingSummaryResponse;
 import com.fudly.listing.listing.application.dto.UpdateListingRequest;
 import com.fudly.listing.listing.application.mapper.ListingMapper;
 import com.fudly.listing.listing.domain.exception.InvalidListingStatusTransitionException;
@@ -46,12 +48,12 @@ public class ListingService {
     private final TransactionTemplate transactionTemplate;
 
     @Transactional(readOnly = true)
-    public ListingResponse getListingById(UUID listingId) {
-        return listingMapper.toResponse(getListingOrThrow(listingId));
+    public ListingDetailsResponse getListingById(UUID listingId) {
+        return listingMapper.toDetailsResponse(getListingOrThrow(listingId));
     }
 
     @Transactional(readOnly = true)
-    public List<ListingResponse> getActiveListingsByBranch(UUID branchId) {
+    public List<ListingSummaryResponse> getActiveListingsByBranch(UUID branchId) {
         Branch branch = getBranchWithMerchantOrThrow(branchId);
         if (!canAcceptListings(branch)) {
             return List.of();
@@ -60,7 +62,7 @@ public class ListingService {
         return listingRepository.findAllByBranchIdAndStatusAndExpiresAtAfterOrderByCreatedAtDescIdAsc(
                         branchId, ListingStatus.ACTIVE, clock.instant())
                 .stream()
-                .map(listingMapper::toResponse)
+                .map(listingMapper::toSummaryResponse)
                 .toList();
     }
 

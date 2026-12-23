@@ -2,8 +2,10 @@ package com.fudly.listing.listing.api.controller;
 
 import com.fudly.common.security.CurrentUserProvider;
 import com.fudly.listing.listing.application.dto.CreateListingRequest;
+import com.fudly.listing.listing.application.dto.ListingDetailsResponse;
 import com.fudly.listing.listing.application.dto.ListingFilter;
 import com.fudly.listing.listing.application.dto.ListingResponse;
+import com.fudly.listing.listing.application.dto.ListingSummaryResponse;
 import com.fudly.listing.listing.application.dto.UpdateListingRequest;
 import com.fudly.listing.listing.domain.model.Listing_;
 import com.fudly.listing.listing.application.ListingService;
@@ -40,13 +42,13 @@ public class ListingController {
 
     @GetMapping("/listings/{listingId}")
     @PreAuthorize("hasAnyRole('CUSTOMER', 'MERCHANT_STAFF', 'MERCHANT_OWNER', 'ADMIN')")
-    public ListingResponse getListingById(@PathVariable("listingId") UUID listingId) {
+    public ListingDetailsResponse getListingById(@PathVariable("listingId") UUID listingId) {
         return listingService.getListingById(listingId);
     }
 
     @GetMapping("/branches/{branchId}/listings")
     @PreAuthorize("hasAnyRole('CUSTOMER', 'MERCHANT_STAFF', 'MERCHANT_OWNER', 'ADMIN')")
-    public List<ListingResponse> getActiveListingsByBranch(@PathVariable("branchId") UUID branchId) {
+    public List<ListingSummaryResponse> getActiveListingsByBranch(@PathVariable("branchId") UUID branchId) {
         return listingService.getActiveListingsByBranch(branchId);
     }
 
