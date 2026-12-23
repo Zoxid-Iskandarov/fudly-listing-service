@@ -23,6 +23,8 @@ import com.fudly.listing.merchant.application.BranchAccessService;
 import com.fudly.listing.merchant.domain.exception.MerchantNotActiveException;
 import com.fudly.listing.merchant.domain.model.Merchant;
 import com.fudly.listing.shared.dto.PageResponse;
+import com.fudly.listing.shared.outbox.ListingEventMapper;
+import com.fudly.listing.shared.outbox.OutboxEventPublisher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -44,6 +46,8 @@ public class ListingService {
     private final BranchRepository branchRepository;
     private final BranchAccessService branchAccessService;
     private final ListingMapper listingMapper;
+    private final ListingEventMapper listingEventMapper;
+    private final OutboxEventPublisher outboxEventPublisher;
     private final Clock clock;
     private final TransactionTemplate transactionTemplate;
 
@@ -91,7 +95,10 @@ public class ListingService {
             listing.setStatus(ListingStatus.ACTIVE);
             listing.setAvailableQuantity(request.initialQuantity());
 
-            return listingMapper.toResponse(listingRepository.save(listing));
+            Listing saved = listingRepository.save(listing);
+            outboxEventPublisher.publish(listingEventMapper.toCreatedEvent(saved));
+
+            return listingMapper.toResponse(saved);
         });
     }
 
@@ -120,6 +127,7 @@ public class ListingService {
             assertTransitionAllowed(listing, ListingStatus.CANCELLED);
 
             listing.setStatus(ListingStatus.CANCELLED);
+            outboxEventPublisher.publish(listingEventMapper.toCancelledEvent(listing));
 
             return listingMapper.toResponse(listing);
         });
