@@ -1,6 +1,7 @@
 package com.fudly.listing.branch.domain.repository;
 
 import com.fudly.listing.branch.domain.model.Branch;
+import com.fudly.listing.branch.domain.repository.projection.BranchDetailsProjection;
 import com.fudly.listing.branch.domain.repository.projection.NearbyBranchProjection;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -20,6 +21,31 @@ public interface BranchRepository extends JpaRepository<Branch, UUID> {
     @EntityGraph(attributePaths = "merchant")
     @Query("select b from Branch b where b.id = :branchId")
     Optional<Branch> findWithMerchantById(@Param("branchId") UUID branchId);
+
+    @Query(value = """
+            SELECT b.id AS "branchId",
+                   m.name AS "merchantName",
+                   b.address AS "address",
+                   CASE
+                       WHEN CAST(:lat AS double precision) IS NULL
+                           OR CAST(:lng AS double precision) IS NULL THEN NULL
+                       ELSE CAST(ROUND(ST_Distance(b.location,
+                               ST_SetSRID(ST_MakePoint(CAST(:lng AS double precision),
+                                       CAST(:lat AS double precision)), 4326)::geography)) AS BIGINT)
+                   END AS "distanceMeters",
+                   b.open24x7 AS "open24x7",
+                   b.timezone AS "timezone",
+                   CAST(b.opening_hours AS text) AS "openingHoursJson"
+            FROM branch b
+            JOIN merchant m ON m.id = b.merchant_id
+            WHERE b.id = :branchId
+            AND b.status = 'OPEN'
+            AND m.status = 'ACTIVE'
+            """, nativeQuery = true)
+    Optional<BranchDetailsProjection> findVisibleDetailsById(
+            @Param("branchId") UUID branchId,
+            @Param("lat") Double lat,
+            @Param("lng") Double lng);
 
     @Query(value = """
             SELECT b.id AS "branchId",

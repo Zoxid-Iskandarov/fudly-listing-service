@@ -1,14 +1,18 @@
 package com.fudly.listing.branch.application;
 
 import com.fudly.common.merchant.BranchUpsertedEvent;
+import com.fudly.listing.branch.application.dto.BranchDetailsQuery;
+import com.fudly.listing.branch.application.dto.BranchDetailsResponse;
 import com.fudly.listing.branch.application.dto.NearbyBranchResponse;
 import com.fudly.listing.branch.application.dto.NearbyBranchesQuery;
 import com.fudly.listing.branch.application.mapper.BranchMapper;
+import com.fudly.listing.branch.domain.exception.BranchNotFoundException;
 import com.fudly.listing.branch.infrastructure.kafka.mapper.BranchEventMapper;
 import com.fudly.listing.branch.domain.model.Branch;
 import com.fudly.listing.branch.domain.model.OpeningHours;
 import com.fudly.listing.branch.domain.model.WeeklyOpeningSchedule;
 import com.fudly.listing.branch.domain.repository.BranchRepository;
+import com.fudly.listing.branch.domain.repository.projection.BranchDetailsProjection;
 import com.fudly.listing.branch.domain.repository.projection.NearbyBranchProjection;
 import com.fudly.listing.config.AppProperties;
 import com.fudly.listing.merchant.domain.repository.MerchantRepository;
@@ -24,6 +28,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -55,14 +60,27 @@ public class BranchService {
         Page<NearbyBranchProjection> branches = branchRepository.findNearby(
                 query.getLat(), query.getLng(), radius, now, pageable);
 
-        return PageResponse.from(branches.map(row -> branchMapper.toNearbyResponse(row, openingStateAt(row, now))));
+        return PageResponse.from(branches.map(row -> branchMapper.toNearbyResponse(
+                row, openingStateAt(row.open24x7(), row.timezone(), row.openingHoursJson(), now))));
     }
 
-    private WeeklyOpeningSchedule.OpeningState openingStateAt(NearbyBranchProjection row, Instant now) {
-        List<OpeningHours> hours = row.openingHoursJson() == null
-                ? List.of()
-                : objectMapper.readValue(row.openingHoursJson(), new TypeReference<>() {});
+    public BranchDetailsResponse getBranchById(UUID branchId, BranchDetailsQuery query) {
+        BranchDetailsProjection row = branchRepository
+                .findVisibleDetailsById(branchId, query.getLat(), query.getLng())
+                .orElseThrow(() -> new BranchNotFoundException(branchId));
+        Instant now = clock.instant();
+        WeeklyOpeningSchedule.OpeningState state = openingStateAt(
+                row.open24x7(), row.timezone(), row.openingHoursJson(), now);
 
-        return new WeeklyOpeningSchedule(row.open24x7(), row.timezone(), hours).stateAt(now);
+        return branchMapper.toDetailsResponse(row, state);
+    }
+
+    private WeeklyOpeningSchedule.OpeningState openingStateAt(
+            boolean open24x7, String timezone, String openingHoursJson, Instant now) {
+        List<OpeningHours> hours = openingHoursJson == null
+                ? List.of()
+                : objectMapper.readValue(openingHoursJson, new TypeReference<>() {});
+
+        return new WeeklyOpeningSchedule(open24x7, timezone, hours).stateAt(now);
     }
 }
