@@ -1,0 +1,14 @@
+spring:
+  jpa:
+    properties:
+      hibernate.type.json_format_mapper: jackson3
+  kafka:
+    listener:
+      auto-startup: false
+
+app:
+  merchant-service:
+    base-url: http://localhost:7000
+  listing:
+    expiration:
+      scan-interval: 1h
