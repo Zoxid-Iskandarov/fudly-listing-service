@@ -3,6 +3,7 @@ package com.fudly.listing.shared.outbox;
 import com.fudly.common.listing.ListingCancelledEvent;
 import com.fudly.common.listing.ListingCreatedEvent;
 import com.fudly.common.listing.ListingEventType;
+import com.fudly.common.listing.ListingExpirationChangedEvent;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -65,6 +66,26 @@ class OutboxEventPublisherTest {
         assertThat(saved.getAggregateType()).isEqualTo("listing");
         assertThat(saved.getAggregateId()).isEqualTo(listingId);
         assertThat(saved.getEventType()).isEqualTo(ListingEventType.LISTING_CANCELLED.value());
+        assertThat(saved.getPayload()).isEqualTo(objectMapper.valueToTree(event));
+    }
+
+    @Test
+    void publish_whenListingExpirationChangedEvent_shouldSaveExpirationChangedOutboxEvent() {
+        // Arrange
+        UUID listingId = UUID.randomUUID();
+        Instant expiresAt = Instant.parse("2026-12-25T12:00:00Z");
+        ListingExpirationChangedEvent event = new ListingExpirationChangedEvent(listingId, expiresAt);
+
+        // Act
+        outboxEventPublisher.publish(event);
+
+        // Assert
+        ArgumentCaptor<OutboxEvent> captor = ArgumentCaptor.forClass(OutboxEvent.class);
+        verify(outboxEventRepository).save(captor.capture());
+        OutboxEvent saved = captor.getValue();
+        assertThat(saved.getAggregateType()).isEqualTo("listing");
+        assertThat(saved.getAggregateId()).isEqualTo(listingId);
+        assertThat(saved.getEventType()).isEqualTo(ListingEventType.LISTING_EXPIRATION_CHANGED.value());
         assertThat(saved.getPayload()).isEqualTo(objectMapper.valueToTree(event));
     }
 }

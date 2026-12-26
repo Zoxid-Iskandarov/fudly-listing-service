@@ -2,6 +2,7 @@ package com.fudly.listing.listing.application;
 
 import com.fudly.common.listing.ListingCancelledEvent;
 import com.fudly.common.listing.ListingCreatedEvent;
+import com.fudly.common.listing.ListingExpirationChangedEvent;
 import com.fudly.listing.branch.domain.exception.BranchNotAcceptingListingsException;
 import com.fudly.listing.branch.domain.exception.BranchNotFoundException;
 import com.fudly.listing.branch.domain.model.Branch;
@@ -600,6 +601,7 @@ class ListingServiceTest {
         // Arrange
         UpdateListingRequest request = updateRequest();
         Listing listing = listing(ListingStatus.ACTIVE);
+        listing.setExpiresAt(request.expiresAt());
         ListingResponse expectedResponse = listingResponse(LISTING_ID);
         givenNow();
         givenTransactionExecutes();
@@ -620,6 +622,40 @@ class ListingServiceTest {
         verify(listingMapper).toResponse(listing);
         verify(listingRepository, never()).save(any());
         verifyNoInteractions(listingEventMapper, outboxEventPublisher);
+    }
+
+    @Test
+    void updateListing_whenExpiresAtChanged_shouldPublishExpirationChangedEvent() {
+        // Arrange
+        UpdateListingRequest request = updateRequest();
+        Listing listing = listing(ListingStatus.ACTIVE);
+        ListingExpirationChangedEvent event = new ListingExpirationChangedEvent(
+                LISTING_ID, request.expiresAt());
+        ListingResponse expectedResponse = listingResponse(LISTING_ID);
+        givenNow();
+        givenTransactionExecutes();
+        doReturn(Optional.of(BRANCH_ID)).when(listingRepository).findBranchIdById(LISTING_ID);
+        doReturn(Optional.of(listing)).when(listingRepository).findById(LISTING_ID);
+        doReturn(Optional.of(branch(BranchStatus.OPEN, MerchantStatus.ACTIVE)))
+                .when(branchRepository)
+                .findWithMerchantById(BRANCH_ID);
+        doAnswer(invocation -> {
+            listing.setExpiresAt(request.expiresAt());
+            return null;
+        }).when(listingMapper).updateEntity(request, listing);
+        doReturn(event).when(listingEventMapper).toExpirationChangedEvent(listing);
+        doReturn(expectedResponse).when(listingMapper).toResponse(listing);
+
+        // Act
+        ListingResponse response = listingService.updateListing(LISTING_ID, request, USER_ID);
+
+        // Assert
+        assertThat(response).isSameAs(expectedResponse);
+        assertThat(listing.getExpiresAt()).isEqualTo(request.expiresAt());
+        verify(listingMapper).updateEntity(request, listing);
+        verify(listingEventMapper).toExpirationChangedEvent(listing);
+        verify(outboxEventPublisher).publish(event);
+        verify(listingMapper).toResponse(listing);
     }
 
     @Test

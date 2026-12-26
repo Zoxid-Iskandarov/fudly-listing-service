@@ -2,6 +2,7 @@ package com.fudly.listing.shared.outbox;
 
 import com.fudly.common.listing.ListingCancelledEvent;
 import com.fudly.common.listing.ListingCreatedEvent;
+import com.fudly.common.listing.ListingExpirationChangedEvent;
 import com.fudly.listing.listing.domain.model.Listing;
 import com.fudly.listing.listing.domain.model.ListingStatus;
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,18 @@ class ListingEventMapperTest {
 
         // Assert
         assertThat(event).isEqualTo(new ListingCancelledEvent(LISTING_ID));
+    }
+
+    @Test
+    void toExpirationChangedEvent_whenListingIsGiven_shouldMapListingIdAndExpiry() {
+        // Arrange
+        Listing listing = listing();
+
+        // Act
+        ListingExpirationChangedEvent event = mapper.toExpirationChangedEvent(listing);
+
+        // Assert
+        assertThat(event).isEqualTo(new ListingExpirationChangedEvent(LISTING_ID, EXPIRES_AT));
     }
 
     private static Listing listing() {
