@@ -3,6 +3,7 @@ package com.fudly.listing.shared.outbox;
 import com.fudly.common.listing.ListingCancelledEvent;
 import com.fudly.common.listing.ListingCreatedEvent;
 import com.fudly.common.listing.ListingEventType;
+import com.fudly.common.listing.ListingExpirationChangedEvent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
@@ -24,6 +25,10 @@ public class OutboxEventPublisher {
 
     public void publish(ListingCancelledEvent event) {
         save(ListingEventType.LISTING_CANCELLED, event, event.listingId());
+    }
+
+    public void publish(ListingExpirationChangedEvent event) {
+        save(ListingEventType.LISTING_EXPIRATION_CHANGED, event, event.listingId());
     }
 
     private void save(ListingEventType type, Object event, UUID listingId) {
