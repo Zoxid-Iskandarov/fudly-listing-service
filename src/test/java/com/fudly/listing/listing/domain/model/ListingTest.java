@@ -45,7 +45,7 @@ class ListingTest {
         assertThat(expired).isTrue();
     }
 
-    private Listing listing(Instant expiresAt) {
+    private static Listing listing(Instant expiresAt) {
         Listing listing = new Listing();
         listing.setExpiresAt(expiresAt);
         return listing;

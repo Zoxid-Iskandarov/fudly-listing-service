@@ -1,8 +1,8 @@
 package com.fudly.listing.merchant.application;
 
-import com.fudly.common.merchant.MerchantStatus;
 import com.fudly.common.merchant.MerchantUpsertedEvent;
 import com.fudly.listing.merchant.domain.model.Merchant;
+import com.fudly.listing.merchant.domain.model.MerchantStatus;
 import com.fudly.listing.merchant.domain.repository.MerchantRepository;
 import com.fudly.listing.merchant.infrastructure.kafka.mapper.MerchantEventMapper;
 import org.junit.jupiter.api.Test;
@@ -37,14 +37,13 @@ class MerchantServiceTest {
     @Test
     void upsert_whenMerchantIsNew_shouldCreateMerchantMapEventAndSave() {
         // Arrange
-        MerchantUpsertedEvent event = new MerchantUpsertedEvent(
-                MERCHANT_ID, "Starbucks", MerchantStatus.ACTIVE);
+        MerchantUpsertedEvent event = merchantEvent("Starbucks", MerchantStatus.ACTIVE);
         doReturn(Optional.empty()).when(merchantRepository).findById(MERCHANT_ID);
         doAnswer(invocation -> {
             Merchant merchant = invocation.getArgument(1);
             merchant.setId(event.merchantId());
             merchant.setName(event.name());
-            merchant.setStatus(com.fudly.listing.merchant.domain.model.MerchantStatus.ACTIVE);
+            merchant.setStatus(MerchantStatus.ACTIVE);
             return null;
         }).when(merchantEventMapper).updateEntity(eq(event), any(Merchant.class));
 
@@ -60,8 +59,7 @@ class MerchantServiceTest {
         assertThat(savedCaptor.getValue()).isSameAs(updatedCaptor.getValue());
         assertThat(savedCaptor.getValue().getId()).isEqualTo(MERCHANT_ID);
         assertThat(savedCaptor.getValue().getName()).isEqualTo("Starbucks");
-        assertThat(savedCaptor.getValue().getStatus())
-                .isEqualTo(com.fudly.listing.merchant.domain.model.MerchantStatus.ACTIVE);
+        assertThat(savedCaptor.getValue().getStatus()).isEqualTo(MerchantStatus.ACTIVE);
     }
 
     @Test
@@ -70,14 +68,13 @@ class MerchantServiceTest {
         Merchant existing = new Merchant();
         existing.setId(MERCHANT_ID);
         existing.setName("Starbucks");
-        existing.setStatus(com.fudly.listing.merchant.domain.model.MerchantStatus.ACTIVE);
-        MerchantUpsertedEvent event = new MerchantUpsertedEvent(
-                MERCHANT_ID, "Panera Bread", MerchantStatus.SUSPENDED);
+        existing.setStatus(MerchantStatus.ACTIVE);
+        MerchantUpsertedEvent event = merchantEvent("Panera Bread", MerchantStatus.SUSPENDED);
         doReturn(Optional.of(existing)).when(merchantRepository).findById(MERCHANT_ID);
         doAnswer(invocation -> {
             Merchant merchant = invocation.getArgument(1);
             merchant.setName(event.name());
-            merchant.setStatus(com.fudly.listing.merchant.domain.model.MerchantStatus.SUSPENDED);
+            merchant.setStatus(MerchantStatus.SUSPENDED);
             return null;
         }).when(merchantEventMapper).updateEntity(eq(event), any(Merchant.class));
 
@@ -93,7 +90,13 @@ class MerchantServiceTest {
         assertThat(updatedCaptor.getValue()).isSameAs(existing);
         assertThat(savedCaptor.getValue()).isSameAs(existing);
         assertThat(savedCaptor.getValue().getName()).isEqualTo("Panera Bread");
-        assertThat(savedCaptor.getValue().getStatus())
-                .isEqualTo(com.fudly.listing.merchant.domain.model.MerchantStatus.SUSPENDED);
+        assertThat(savedCaptor.getValue().getStatus()).isEqualTo(MerchantStatus.SUSPENDED);
+    }
+
+    private static MerchantUpsertedEvent merchantEvent(String name, MerchantStatus status) {
+        return new MerchantUpsertedEvent(
+                MERCHANT_ID,
+                name,
+                com.fudly.common.merchant.MerchantStatus.valueOf(status.name()));
     }
 }

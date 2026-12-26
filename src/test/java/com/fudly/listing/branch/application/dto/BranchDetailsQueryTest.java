@@ -56,7 +56,7 @@ class BranchDetailsQueryTest {
         assertThat(valid).isFalse();
     }
 
-    private BranchDetailsQuery query(Double lat, Double lng) {
+    private static BranchDetailsQuery query(Double lat, Double lng) {
         BranchDetailsQuery query = new BranchDetailsQuery();
         query.setLat(lat);
         query.setLng(lng);

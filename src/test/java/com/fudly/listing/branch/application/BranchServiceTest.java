@@ -158,7 +158,9 @@ class BranchServiceTest {
         doReturn(new AppProperties.Branch(new AppProperties.Branch.Nearby(CONFIGURED_DEFAULT_RADIUS_METERS)))
                 .when(appProperties).branch();
         Page<NearbyBranchProjection> emptyPage = new PageImpl<>(List.of(), pageable, 0);
-        doReturn(emptyPage).when(branchRepository).findNearby(LATITUDE, LONGITUDE, CONFIGURED_DEFAULT_RADIUS_METERS, NOW, pageable);
+        doReturn(emptyPage)
+                .when(branchRepository)
+                .findNearby(LATITUDE, LONGITUDE, CONFIGURED_DEFAULT_RADIUS_METERS, NOW, pageable);
 
         // Act
         PageResponse<NearbyBranchResponse> response = branchService.getNearbyBranches(query(null), pageable);
@@ -444,27 +446,27 @@ class BranchServiceTest {
         verifyNoInteractions(branchMapper);
     }
 
-    private BranchUpsertedEvent branchEvent(String address) {
+    private static BranchUpsertedEvent branchEvent(String address) {
         return new BranchUpsertedEvent(
                 BRANCH_ID, MERCHANT_ID, address, LATITUDE, LONGITUDE, TIMEZONE, false, List.of(),
                 BranchStatus.OPEN);
     }
 
-    private Merchant merchant() {
+    private static Merchant merchant() {
         Merchant merchant = new Merchant();
         merchant.setId(MERCHANT_ID);
         merchant.setName("Starbucks");
         return merchant;
     }
 
-    private BranchDetailsQuery detailsQuery(Double lat, Double lng) {
+    private static BranchDetailsQuery detailsQuery(Double lat, Double lng) {
         BranchDetailsQuery query = new BranchDetailsQuery();
         query.setLat(lat);
         query.setLng(lng);
         return query;
     }
 
-    private NearbyBranchesQuery query(Integer radiusMeters) {
+    private static NearbyBranchesQuery query(Integer radiusMeters) {
         NearbyBranchesQuery query = new NearbyBranchesQuery();
         query.setLat(LATITUDE);
         query.setLng(LONGITUDE);
@@ -472,20 +474,20 @@ class BranchServiceTest {
         return query;
     }
 
-    private NearbyBranchProjection nearbyProjection(
+    private static NearbyBranchProjection nearbyProjection(
             UUID branchId, boolean open24x7, String openingHoursJson) {
         return new NearbyBranchProjection(
                 branchId, "Starbucks", "123 Main Street", LATITUDE, LONGITUDE, 120L, 3L, 50,
                 open24x7, TIMEZONE, openingHoursJson);
     }
 
-    private NearbyBranchResponse nearbyResponse(UUID branchId) {
+    private static NearbyBranchResponse nearbyResponse(UUID branchId) {
         return new NearbyBranchResponse(
                 branchId, "Starbucks", "123 Main Street", LATITUDE, LONGITUDE, 120L, 3L, 50,
                 false, true, SATURDAY_CLOSING);
     }
 
-    private BranchDetailsResponse detailsResponse(Long distanceMeters) {
+    private static BranchDetailsResponse detailsResponse(Long distanceMeters) {
         return new BranchDetailsResponse(
                 BRANCH_ID, "Starbucks", "123 Main Street", distanceMeters, false, true,
                 SATURDAY_CLOSING);

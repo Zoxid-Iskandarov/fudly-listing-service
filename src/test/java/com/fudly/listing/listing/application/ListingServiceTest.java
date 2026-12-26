@@ -7,7 +7,12 @@ import com.fudly.listing.branch.domain.exception.BranchNotFoundException;
 import com.fudly.listing.branch.domain.model.Branch;
 import com.fudly.listing.branch.domain.model.BranchStatus;
 import com.fudly.listing.branch.domain.repository.BranchRepository;
-import com.fudly.listing.listing.application.dto.*;
+import com.fudly.listing.listing.application.dto.CreateListingRequest;
+import com.fudly.listing.listing.application.dto.ListingDetailsResponse;
+import com.fudly.listing.listing.application.dto.ListingFilter;
+import com.fudly.listing.listing.application.dto.ListingResponse;
+import com.fudly.listing.listing.application.dto.ListingSummaryResponse;
+import com.fudly.listing.listing.application.dto.UpdateListingRequest;
 import com.fudly.listing.listing.application.mapper.ListingMapper;
 import com.fudly.listing.listing.domain.exception.InvalidListingStatusTransitionException;
 import com.fudly.listing.listing.domain.exception.ListingNotEditableException;
@@ -33,7 +38,11 @@ import org.mockito.ArgumentMatchers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.*;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.TransactionCallback;
@@ -49,7 +58,13 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 class ListingServiceTest {
@@ -140,7 +155,9 @@ class ListingServiceTest {
     @EnumSource(value = BranchStatus.class, names = {"TEMPORARILY_CLOSED", "CLOSED"})
     void getActiveListingsByBranch_whenBranchIsNotOpen_shouldReturnEmptyList(BranchStatus status) {
         // Arrange
-        doReturn(Optional.of(branch(status, MerchantStatus.ACTIVE))).when(branchRepository).findWithMerchantById(BRANCH_ID);
+        doReturn(Optional.of(branch(status, MerchantStatus.ACTIVE)))
+                .when(branchRepository)
+                .findWithMerchantById(BRANCH_ID);
 
         // Act
         List<ListingSummaryResponse> listings = listingService.getActiveListingsByBranch(BRANCH_ID);
@@ -179,7 +196,8 @@ class ListingServiceTest {
                 .findWithMerchantById(BRANCH_ID);
         doReturn(List.of(first, second))
                 .when(listingRepository)
-                .findAllByBranchIdAndStatusAndExpiresAtAfterOrderByCreatedAtDescIdAsc(BRANCH_ID, ListingStatus.ACTIVE, NOW);
+                .findAllByBranchIdAndStatusAndExpiresAtAfterOrderByCreatedAtDescIdAsc(
+                        BRANCH_ID, ListingStatus.ACTIVE, NOW);
         doReturn(firstResponse).when(listingMapper).toSummaryResponse(first);
         doReturn(secondResponse).when(listingMapper).toSummaryResponse(second);
 
@@ -189,7 +207,8 @@ class ListingServiceTest {
         // Assert
         assertThat(listings).containsExactly(firstResponse, secondResponse);
         verify(listingRepository)
-                .findAllByBranchIdAndStatusAndExpiresAtAfterOrderByCreatedAtDescIdAsc(BRANCH_ID, ListingStatus.ACTIVE, NOW);
+                .findAllByBranchIdAndStatusAndExpiresAtAfterOrderByCreatedAtDescIdAsc(
+                        BRANCH_ID, ListingStatus.ACTIVE, NOW);
         verify(listingMapper).toSummaryResponse(first);
         verify(listingMapper).toSummaryResponse(second);
     }
@@ -203,7 +222,8 @@ class ListingServiceTest {
                 .findWithMerchantById(BRANCH_ID);
         doReturn(List.of())
                 .when(listingRepository)
-                .findAllByBranchIdAndStatusAndExpiresAtAfterOrderByCreatedAtDescIdAsc(BRANCH_ID, ListingStatus.ACTIVE, NOW);
+                .findAllByBranchIdAndStatusAndExpiresAtAfterOrderByCreatedAtDescIdAsc(
+                        BRANCH_ID, ListingStatus.ACTIVE, NOW);
 
         // Act
         List<ListingSummaryResponse> listings = listingService.getActiveListingsByBranch(BRANCH_ID);
@@ -263,7 +283,8 @@ class ListingServiceTest {
         filter.setStatus(ListingStatus.ACTIVE);
 
         // Act
-        PageResponse<ListingResponse> response = listingService.getListingsByBranchForManagement(BRANCH_ID, filter, pageable, USER_ID);
+        PageResponse<ListingResponse> response = listingService.getListingsByBranchForManagement(
+                BRANCH_ID, filter, pageable, USER_ID);
 
         // Assert
         assertThat(response.content()).containsExactly(firstResponse, secondResponse);
@@ -373,7 +394,9 @@ class ListingServiceTest {
             BranchStatus status) {
         // Arrange
         givenTransactionExecutes();
-        doReturn(Optional.of(branch(status, MerchantStatus.ACTIVE))).when(branchRepository).findWithMerchantById(BRANCH_ID);
+        doReturn(Optional.of(branch(status, MerchantStatus.ACTIVE)))
+                .when(branchRepository)
+                .findWithMerchantById(BRANCH_ID);
 
         // Act & Assert
         assertThatThrownBy(() -> listingService.createListing(BRANCH_ID, createRequest(), USER_ID))
@@ -708,7 +731,7 @@ class ListingServiceTest {
         }).when(transactionTemplate).execute(any());
     }
 
-    private Branch branch(BranchStatus status, MerchantStatus merchantStatus) {
+    private static Branch branch(BranchStatus status, MerchantStatus merchantStatus) {
         Branch branch = new Branch();
         branch.setId(BRANCH_ID);
         branch.setStatus(status);
@@ -716,14 +739,14 @@ class ListingServiceTest {
         return branch;
     }
 
-    private Merchant merchant(MerchantStatus status) {
+    private static Merchant merchant(MerchantStatus status) {
         Merchant merchant = new Merchant();
         merchant.setId(MERCHANT_ID);
         merchant.setStatus(status);
         return merchant;
     }
 
-    private Listing listing(ListingStatus status) {
+    private static Listing listing(ListingStatus status) {
         Listing listing = new Listing();
         listing.setId(LISTING_ID);
         listing.setBranchId(BRANCH_ID);
@@ -738,7 +761,7 @@ class ListingServiceTest {
         return listing;
     }
 
-    private CreateListingRequest createRequest() {
+    private static CreateListingRequest createRequest() {
         return new CreateListingRequest(
                 "Yogurt",
                 "Natural yogurt near expiry",
@@ -748,7 +771,7 @@ class ListingServiceTest {
                 NOW.plusSeconds(3_600));
     }
 
-    private UpdateListingRequest updateRequest() {
+    private static UpdateListingRequest updateRequest() {
         return new UpdateListingRequest(
                 "Yogurt 2",
                 "Natural yogurt near expiry",
@@ -757,20 +780,20 @@ class ListingServiceTest {
                 NOW.plusSeconds(7_200));
     }
 
-    private ListingDetailsResponse detailsResponse() {
+    private static ListingDetailsResponse detailsResponse() {
         return new ListingDetailsResponse(
                 LISTING_ID, "Yogurt", new BigDecimal("10.00"), new BigDecimal("5.00"), 50,
                 NOW.plusSeconds(3_600), 3, BRANCH_ID, "Natural yogurt near expiry",
                 ListingStatus.ACTIVE);
     }
 
-    private ListingSummaryResponse summaryResponse(UUID listingId) {
+    private static ListingSummaryResponse summaryResponse(UUID listingId) {
         return new ListingSummaryResponse(
                 listingId, "Yogurt", new BigDecimal("10.00"), new BigDecimal("5.00"), 50,
                 NOW.plusSeconds(3_600), 10);
     }
 
-    private ListingResponse listingResponse(UUID listingId) {
+    private static ListingResponse listingResponse(UUID listingId) {
         return new ListingResponse(
                 listingId, BRANCH_ID, "Yogurt", "Natural yogurt near expiry",
                 new BigDecimal("10.00"), new BigDecimal("5.00"), 50, 10, 10,

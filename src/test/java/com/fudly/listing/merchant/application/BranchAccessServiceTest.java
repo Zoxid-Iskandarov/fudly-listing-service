@@ -95,7 +95,8 @@ class BranchAccessServiceTest {
     void assertCanManageBranch_whenMerchantServiceReturnsClientError_shouldThrowMerchantServiceBadResponseException(
             int status) {
         // Arrange
-        FeignException error = new FeignException.FeignClientException(status, "Client Error", request(), null, Map.of());
+        FeignException error = new FeignException.FeignClientException(
+                status, "Client Error", request(), null, Map.of());
         doThrow(error).when(merchantServiceClient).canManageBranch(BRANCH_ID, USER_ID);
 
         // Act & Assert
@@ -107,7 +108,7 @@ class BranchAccessServiceTest {
     }
 
     @Test
-    void assertCanManageBranch_whenMerchantServiceReturnsStatusBelowClientErrorRange_shouldThrowMerchantServiceUnavailableException() {
+    void assertCanManageBranch_whenStatusBelowClientErrorRange_shouldThrowMerchantServiceUnavailableException() {
         // Arrange
         FeignException error = new FeignException.FeignClientException(
                 399, "Unexpected status", request(), null, Map.of());
@@ -122,7 +123,7 @@ class BranchAccessServiceTest {
     }
 
     @Test
-    void assertCanManageBranch_whenMerchantServiceResponseCannotBeDecoded_shouldThrowMerchantServiceBadResponseException() {
+    void assertCanManageBranch_whenResponseCannotBeDecoded_shouldThrowMerchantServiceBadResponseException() {
         // Arrange
         DecodeException error = new DecodeException(
                 200, "Cannot decode response", request(), new IllegalStateException("decode failed"));
@@ -147,7 +148,7 @@ class BranchAccessServiceTest {
                 .isSameAs(error);
     }
 
-    private Request request() {
+    private static Request request() {
         return Request.create(
                 Request.HttpMethod.GET,
                 "/api/v1/internal/branches/" + BRANCH_ID + "/access",

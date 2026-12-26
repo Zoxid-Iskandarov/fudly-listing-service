@@ -23,7 +23,7 @@ class ListingDiscountTest {
         assertThat(listing("1000.00", "999.99").discountPercent()).isZero();
     }
 
-    private Listing listing(String originalPrice, String discountedPrice) {
+    private static Listing listing(String originalPrice, String discountedPrice) {
         Listing listing = new Listing();
         listing.setOriginalPrice(new BigDecimal(originalPrice));
         listing.setDiscountedPrice(new BigDecimal(discountedPrice));

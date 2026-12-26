@@ -92,7 +92,8 @@ class MerchantEventConsumerTest {
         EventEnvelope envelope = new EventEnvelope(
                 UUID.randomUUID(),
                 "merchant.deleted",
-                objectMapper.valueToTree(new MerchantUpsertedEvent(UUID.randomUUID(), "Starbucks", MerchantStatus.ACTIVE)));
+                objectMapper.valueToTree(new MerchantUpsertedEvent(
+                        UUID.randomUUID(), "Starbucks", MerchantStatus.ACTIVE)));
 
         // Act & Assert
         assertThatThrownBy(() -> consumer.consume(envelope))

@@ -17,8 +17,8 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.BeanPropertyBindingResult;
-import org.springframework.validation.FieldError;
 import org.springframework.validation.BindingResult;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.context.request.WebRequest;
 
@@ -183,7 +183,7 @@ class GlobalExceptionHandlerTest {
                 "lng", "must be between -180 and 180"));
     }
 
-    private void assertProblem(ProblemDetail problem, HttpStatus status, String detail) {
+    private static void assertProblem(ProblemDetail problem, HttpStatus status, String detail) {
         assertThat(problem.getStatus()).isEqualTo(status.value());
         assertThat(problem.getTitle()).isEqualTo(status.getReasonPhrase());
         assertThat(problem.getDetail()).isEqualTo(detail);

@@ -44,7 +44,7 @@ class ListingEventMapperTest {
         assertThat(event).isEqualTo(new ListingCancelledEvent(LISTING_ID));
     }
 
-    private Listing listing() {
+    private static Listing listing() {
         Listing listing = new Listing();
         listing.setId(LISTING_ID);
         listing.setBranchId(BRANCH_ID);
