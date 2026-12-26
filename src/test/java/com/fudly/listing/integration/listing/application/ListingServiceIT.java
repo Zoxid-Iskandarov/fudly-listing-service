@@ -3,6 +3,7 @@ package com.fudly.listing.integration.listing.application;
 import com.fudly.common.listing.ListingCancelledEvent;
 import com.fudly.common.listing.ListingCreatedEvent;
 import com.fudly.common.listing.ListingEventType;
+import com.fudly.common.listing.ListingExpirationChangedEvent;
 import com.fudly.common.merchant.BranchStatus;
 import com.fudly.common.merchant.BranchUpsertedEvent;
 import com.fudly.common.merchant.MerchantStatus;
@@ -407,19 +408,131 @@ class ListingServiceIT extends IntegrationTestBase {
     }
 
     @Test
-    void updateListing_whenTransactionRollsBack_shouldNotPersistUpdate() {
+    void updateListing_whenExpiresAtChanges_shouldPersistNewExpiresAtAndExpirationChangedOutboxEvent()
+            throws Exception {
         // Arrange
         allowBranchManagement();
         UUID listingId = listingService.createListing(branchId, listingRequest(), USER_ID).id();
+        clearOutbox();
+        Instant newExpiresAt = FIXED_NOW.plusSeconds(10_800);
+
+        // Act
+        listingService.updateListing(
+                listingId, updateRequest("Yogurt 2", "4.00", newExpiresAt), USER_ID);
+
+        // Assert
+        Listing stored = listingState(listingId);
+        assertThat(stored.getTitle()).isEqualTo("Yogurt 2");
+        assertThat(stored.getExpiresAt()).isEqualTo(newExpiresAt);
+        List<OutboxEvent> events = outboxEvents();
+        assertThat(events).singleElement().satisfies(event -> {
+            assertThat(event.getId()).isNotNull();
+            assertThat(event.getAggregateType()).isEqualTo("listing");
+            assertThat(event.getAggregateId()).isEqualTo(listingId);
+            assertThat(event.getEventType()).isEqualTo(ListingEventType.LISTING_EXPIRATION_CHANGED.value());
+            assertThat(event.getCreatedAt()).isNotNull();
+        });
+        JsonNode payload = events.getFirst().getPayload();
+        assertThat(payload.size()).isEqualTo(2);
+        assertThat(payload.get("listingId").asString()).isEqualTo(listingId.toString());
+        assertThat(payload.get("expiresAt").isString()).isTrue();
+        assertThat(objectMapper.treeToValue(payload, ListingExpirationChangedEvent.class))
+                .isEqualTo(new ListingExpirationChangedEvent(listingId, newExpiresAt));
+    }
+
+    @Test
+    void updateListing_whenOnlyOtherFieldsChangeWithSameExpiresAt_shouldNotPersistOutboxEvent() {
+        // Arrange
+        allowBranchManagement();
+        UUID listingId = listingService.createListing(branchId, listingRequest(), USER_ID).id();
+        clearOutbox();
+
+        // Act
+        listingService.updateListing(
+                listingId, updateRequest("Yogurt 2", "4.00", FUTURE_EXPIRES_AT), USER_ID);
+
+        // Assert
+        Listing stored = listingState(listingId);
+        assertThat(stored.getTitle()).isEqualTo("Yogurt 2");
+        assertThat(stored.getDiscountedPrice()).isEqualByComparingTo("4.00");
+        assertThat(stored.getExpiresAt()).isEqualTo(FUTURE_EXPIRES_AT);
+        assertThat(outboxEvents()).isEmpty();
+    }
+
+    @Test
+    void updateListing_whenSameExpiresAtRequestRepeated_shouldNotPublishAnotherOutboxEvent() {
+        // Arrange
+        allowBranchManagement();
+        UUID listingId = listingService.createListing(branchId, listingRequest(), USER_ID).id();
+        clearOutbox();
+        Instant newExpiresAt = FIXED_NOW.plusSeconds(10_800);
+        UpdateListingRequest request = updateRequest("Yogurt 2", "4.00", newExpiresAt);
+        listingService.updateListing(listingId, request, USER_ID);
+
+        // Act
+        listingService.updateListing(listingId, request, USER_ID);
+
+        // Assert
+        assertThat(listingState(listingId).getExpiresAt()).isEqualTo(newExpiresAt);
+        assertThat(outboxEvents()).singleElement()
+                .extracting(OutboxEvent::getEventType)
+                .isEqualTo(ListingEventType.LISTING_EXPIRATION_CHANGED.value());
+    }
+
+    @Test
+    void updateListing_whenTransactionRollsBack_shouldNotPersistUpdateOrOutboxEvent() {
+        // Arrange
+        allowBranchManagement();
+        UUID listingId = listingService.createListing(branchId, listingRequest(), USER_ID).id();
+        clearOutbox();
+        Instant newExpiresAt = FIXED_NOW.plusSeconds(10_800);
 
         // Act & Assert
         assertThatThrownBy(() -> transactionTemplate.executeWithoutResult(status -> {
-            listingService.updateListing(listingId, updateRequest("Yogurt 2", "4.00"), USER_ID);
+            listingService.updateListing(
+                    listingId, updateRequest("Yogurt 2", "4.00", newExpiresAt), USER_ID);
             throw new IllegalStateException("rollback");
         })).isInstanceOf(IllegalStateException.class);
         Listing stored = listingState(listingId);
         assertThat(stored.getTitle()).isEqualTo("Yogurt");
+        assertThat(stored.getExpiresAt()).isEqualTo(FUTURE_EXPIRES_AT);
         assertThat(stored.getVersion()).isZero();
+        assertThat(outboxEvents()).isEmpty();
+    }
+
+    @Test
+    void updateListing_whenOutboxWriteFails_shouldNotPersistExpiresAtChange() {
+        // Arrange
+        allowBranchManagement();
+        UUID listingId = listingService.createListing(branchId, listingRequest(), USER_ID).id();
+        clearOutbox();
+        Instant newExpiresAt = FIXED_NOW.plusSeconds(10_800);
+        jdbcTemplate.execute("""
+                CREATE FUNCTION fail_outbox_insert() RETURNS trigger AS $$
+                BEGIN
+                    RAISE EXCEPTION 'outbox write failed';
+                END;
+                $$ LANGUAGE plpgsql
+                """);
+        jdbcTemplate.execute("""
+                CREATE TRIGGER fail_outbox_insert_trigger
+                BEFORE INSERT ON outbox
+                FOR EACH ROW EXECUTE FUNCTION fail_outbox_insert()
+                """);
+
+        // Act & Assert
+        try {
+            assertThatThrownBy(() -> listingService.updateListing(
+                    listingId, updateRequest("Yogurt 2", "4.00", newExpiresAt), USER_ID))
+                    .isInstanceOf(DataAccessException.class);
+        } finally {
+            jdbcTemplate.execute("DROP TRIGGER IF EXISTS fail_outbox_insert_trigger ON outbox");
+            jdbcTemplate.execute("DROP FUNCTION IF EXISTS fail_outbox_insert()");
+        }
+        Listing stored = listingState(listingId);
+        assertThat(stored.getTitle()).isEqualTo("Yogurt");
+        assertThat(stored.getExpiresAt()).isEqualTo(FUTURE_EXPIRES_AT);
+        assertThat(outboxEvents()).isEmpty();
     }
 
     @Test
@@ -998,12 +1111,16 @@ class ListingServiceIT extends IntegrationTestBase {
     }
 
     private UpdateListingRequest updateRequest(String title, String discountedPrice) {
+        return updateRequest(title, discountedPrice, FIXED_NOW.plusSeconds(7_200));
+    }
+
+    private UpdateListingRequest updateRequest(String title, String discountedPrice, Instant expiresAt) {
         return new UpdateListingRequest(
                 title,
                 "Natural yogurt near expiry",
                 new BigDecimal("10.00"),
                 new BigDecimal(discountedPrice),
-                FIXED_NOW.plusSeconds(7_200));
+                expiresAt);
     }
 
     private UUID saveListingDirectly(Instant expiresAt, ListingStatus status) {
